@@ -485,3 +485,24 @@ def test_parse_op_return_content():
     assert psbt_parser.change_amount == 99992296
     assert psbt_parser.destination_addresses == []
     assert psbt_parser.destination_amounts == []
+
+
+def test_trim_keeps_psbt_v2():
+    """
+    ECX Signer: Bitcoin Core 32.x-based nodes (incl. ECX's) create PSBT v2 by default
+    and won't combinepsbt a v0 reply with the v2 original, so trim() must keep v2
+    (and v0 stays v0). The v2 fixture was created by an ECX regtest node.
+    """
+    from embit.psbt import PSBT as _PSBT
+    v2_b64 = open(__file__.replace("test_psbt_parser.py", "fixtures_ecx_v2.psbt")).read().strip()
+    v2 = _PSBT.parse(a2b_base64(v2_b64))
+    assert v2.version == 2
+    parser = PSBTParser(p=v2, seed=PSBTTestData.seed, network=SettingsConstants.REGTEST)
+    v2.sign_with(parser.root)
+    trimmed = PSBTParser.trim(v2)
+    assert trimmed.version == 2
+    assert trimmed.tx.txid() == v2.tx.txid()
+    assert PSBTParser.sig_count(trimmed) == 1
+
+    v0 = _PSBT.parse(a2b_base64(PSBTTestData.SINGLE_SIG_NATIVE_SEGWIT_1_INPUT))
+    assert PSBTParser.trim(v0).version in (None, 0)

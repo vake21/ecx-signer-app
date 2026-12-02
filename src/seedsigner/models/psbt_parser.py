@@ -294,7 +294,10 @@ class PSBTParser():
 
     @staticmethod
     def trim(tx):
-        trimmed_psbt = psbt.PSBT(tx.tx)
+        # Keep the incoming PSBT version: Bitcoin Core 32.x-based nodes (incl. the ECX
+        # node) create PSBT v2 by default and their combinepsbt refuses to merge a v0
+        # reply with the v2 original ("PSBTs not compatible").
+        trimmed_psbt = psbt.PSBT(tx.tx, version=tx.version)
         for i, inp in enumerate(tx.inputs):
             if inp.final_scriptwitness:
                 # Taproot sign; trim to only final_scriptwitness
