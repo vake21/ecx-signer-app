@@ -136,7 +136,7 @@ class PSBTOverviewView(View):
 
         # Headline amount: the spend on a normal send, or the change on a self-transfer
         # (no external recipients), matching the PIL overview's callout.
-        if not psbt_parser.destination_addresses:
+        if not psbt_parser.destination_addresses and not psbt_parser.drivechain_deposits:
             headline_sats = psbt_parser.change_amount
         else:
             headline_sats = psbt_parser.spend_amount
@@ -172,7 +172,10 @@ class PSBTOverviewView(View):
             num_inputs=psbt_parser.num_inputs,
             num_self_transfer_outputs=num_self_transfer_outputs,
             num_change_outputs=num_change_outputs,
-            destination_addresses=psbt_parser.destination_addresses,
+            # ECX drivechain deposits count as recipients in the flow diagram.
+            destination_addresses=psbt_parser.destination_addresses + [
+                "drivechain:{}".format(d["slot"]) for d in psbt_parser.drivechain_deposits
+            ],
             has_op_return=psbt_parser.op_return_data is not None,
             labels=labels,
         )
@@ -252,7 +255,7 @@ class PSBTMathView(View):
             # Should not be able to get here
             return Destination(MainMenuView)
 
-        num_recipients = psbt_parser.num_destinations
+        num_recipients = psbt_parser.num_destinations + psbt_parser.num_drivechain_deposits
 
         # Denomination + host-formatted (integer-math) amount strings. The native screen
         # right-aligns and pads them into the fee equation, so we pass them UNPADDED. Btc
@@ -301,6 +304,8 @@ class PSBTMathView(View):
 
         if len(psbt_parser.destination_addresses) > 0:
             return Destination(PSBTAddressDetailsView, view_args={"address_num": 0})
+        elif psbt_parser.drivechain_deposits:
+            return Destination(PSBTDrivechainDepositView, view_args={"deposit_num": 0})
         else:
             # This is a self-transfer
             return Destination(PSBTChangeDetailsView, view_args={"change_address_num": 0})
@@ -353,6 +358,9 @@ class PSBTAddressDetailsView(View):
             # Show the next receive addr
             return Destination(PSBTAddressDetailsView, view_args={"address_num": self.address_num + 1})
 
+        elif psbt_parser.drivechain_deposits:
+            return Destination(PSBTDrivechainDepositView, view_args={"deposit_num": 0})
+
         elif psbt_parser.change_amount > 0:
             # Move on to display change
             return Destination(PSBTChangeDetailsView, view_args={"change_address_num": 0})
@@ -362,6 +370,57 @@ class PSBTAddressDetailsView(View):
 
         else:
             # There's no change output to verify. Move on to sign the PSBT.
+            return Destination(PSBTFinalizeView)
+
+
+
+class PSBTDrivechainDepositView(View):
+    """
+        ECX Signer: shows one drivechain deposit — which sidechain, how much, and the
+        depositor's address on that sidechain (from the OP_RETURN after the treasury
+        output).
+    """
+    def __init__(self, deposit_num):
+        super().__init__()
+        self.deposit_num = deposit_num
+
+
+    def run(self):
+        from seedsigner.gui.lvgl_config import btc_amount_from_sats
+        from seedsigner.models.drivechains import drivechain_name
+        psbt_parser: PSBTParser = self.controller.psbt_parser
+
+        if not psbt_parser:
+            # Should not be able to get here
+            raise Exception("Routing error")
+
+        deposit = psbt_parser.drivechain_deposits[self.deposit_num]
+        # TRANSLATOR_NOTE: The sidechain's name is inserted (e.g. "Deposit to Thunder")
+        title = _("Deposit to {}").format(drivechain_name(deposit["slot"]))
+
+        selected_menu_num = self.run_screen(
+            "psbt_address_details_screen",
+            title=title,
+            button_data=[ButtonOption("Next")],
+            # TRANSLATOR_NOTE: Shown when a drivechain deposit carries no sidechain address
+            address=deposit["sidechain_address"] or _("(no sidechain address)"),
+            network=self.settings.get_value(SettingsConstants.SETTING__NETWORK),
+            btc_amount=btc_amount_from_sats(deposit["amount"]),
+        )
+
+        if selected_menu_num == RET_CODE__BACK_BUTTON:
+            return Destination(BackStackView)
+
+        if self.deposit_num < psbt_parser.num_drivechain_deposits - 1:
+            return Destination(PSBTDrivechainDepositView, view_args={"deposit_num": self.deposit_num + 1})
+
+        elif psbt_parser.change_amount > 0:
+            return Destination(PSBTChangeDetailsView, view_args={"change_address_num": 0})
+
+        elif psbt_parser.op_return_data:
+            return Destination(PSBTOpReturnView)
+
+        else:
             return Destination(PSBTFinalizeView)
 
 

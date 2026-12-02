@@ -8,6 +8,7 @@ from embit.ec import PublicKey
 from io import BytesIO
 
 from seedsigner.models.seed import Seed
+from seedsigner.models.drivechains import drivechain_slot, op_return_payload
 from seedsigner.models.settings import SettingsConstants
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,12 @@ class PSBTParser():
         self.destination_addresses = []
         self.destination_amounts = []
         self.op_return_data: bytes = None
+        # ECX drivechain deposits: one dict per treasury output, with "slot",
+        # "amount" (the deposit, in sats), "sidechain_address" (str or None) and
+        # "output_index". treasury_inputs maps slot -> sats of the old treasury
+        # being spent; those inputs need no signature and aren't the user's.
+        self.drivechain_deposits = []
+        self.treasury_inputs = {}
 
         self.root = None
 
@@ -62,6 +69,11 @@ class PSBTParser():
     @property
     def num_destinations(self):
         return len(self.destination_addresses)
+
+
+    @property
+    def num_drivechain_deposits(self):
+        return len(self.drivechain_deposits)
 
 
     def _set_root(self):
@@ -102,13 +114,24 @@ class PSBTParser():
     def _parse_inputs(self):
         self.input_amount = 0
         self.num_inputs = len(self.psbt.inputs)
+        self.treasury_inputs = {}
         for inp in self.psbt.inputs:
             if inp.witness_utxo:
-                self.input_amount += inp.witness_utxo.value
+                value = inp.witness_utxo.value
                 script_pubkey = inp.witness_utxo.script_pubkey
             elif inp.non_witness_utxo:
-                self.input_amount += inp.utxo.value
+                value = inp.utxo.value
                 script_pubkey = inp.script_pubkey
+
+            # A drivechain treasury being spent by a deposit: not the user's coins,
+            # needs no signature, so it stays out of the input total and the policy.
+            slot = drivechain_slot(script_pubkey)
+            if slot is not None:
+                self.treasury_inputs[slot] = self.treasury_inputs.get(slot, 0) + value
+                self.num_inputs -= 1
+                continue
+
+            self.input_amount += value
 
             inp_policy = self._get_policy(inp, script_pubkey, self.psbt.xpubs, self._ckd_cache)
             if self.policy == None:
@@ -124,12 +147,44 @@ class PSBTParser():
         self.fee_amount = 0
         self.destination_addresses = []
         self.destination_amounts = []
+        self.drivechain_deposits = []
+        deposit_address_index = None
         # 2a: PSBT.tx is a property that rebuilds the entire Transaction on EVERY
         # access (embit/psbt.py); read it once for the whole loop rather than the
         # ~12 rebuilds the per-vout references below would otherwise trigger.
         tx = self.psbt.tx
         vout = tx.vout
         for i, out in enumerate(self.psbt.outputs):
+            # ECX drivechain deposit: the new treasury output. The deposit is its
+            # value minus the old treasury spent as an input; the OP_RETURN right
+            # after it carries the depositor's sidechain address.
+            slot = drivechain_slot(vout[i].script_pubkey)
+            if slot is not None:
+                deposit = vout[i].value - self.treasury_inputs.get(slot, 0)
+                if deposit <= 0:
+                    raise RuntimeError("Invalid drivechain deposit: the treasury does not grow")
+                sidechain_address = None
+                nxt = i + 1
+                if nxt < len(vout) and vout[nxt].script_pubkey.data[:1] == bytes([OPCODES.OP_RETURN]):
+                    payload = op_return_payload(vout[nxt].script_pubkey.data)
+                    try:
+                        sidechain_address = payload.decode()
+                    except UnicodeError:
+                        sidechain_address = payload.hex()
+                    deposit_address_index = nxt
+                self.drivechain_deposits.append({
+                    "slot": slot,
+                    "amount": deposit,
+                    "sidechain_address": sidechain_address,
+                    "output_index": i,
+                })
+                self.spend_amount += deposit
+                continue
+
+            if i == deposit_address_index:
+                # Already shown as the deposit's sidechain address.
+                continue
+
             out_policy = self._get_policy(out, vout[i].script_pubkey, self.psbt.xpubs, self._ckd_cache)
             is_change = False
 
@@ -198,8 +253,8 @@ class PSBTParser():
                     is_change = True
 
             if vout[i].script_pubkey.data[0] == OPCODES.OP_RETURN:
-                # The data is written as: OP_RETURN + OP_PUSHDATA1 + len(payload) + payload
-                self.op_return_data = vout[i].script_pubkey.data[3:]
+                # OP_RETURN + a push of the payload (direct, OP_PUSHDATA1 or OP_PUSHDATA2)
+                self.op_return_data = op_return_payload(vout[i].script_pubkey.data)
 
             elif is_change:
                 addr = vout[i].script_pubkey.address(NETWORKS[SettingsConstants.map_network_to_embit(self.network)])
