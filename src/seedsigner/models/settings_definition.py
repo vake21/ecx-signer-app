@@ -307,10 +307,10 @@ class SettingsConstants:
     BTC_DENOMINATION__THRESHOLD = "thr"
     BTC_DENOMINATION__BTCSATSHYBRID = "hyb"
     ALL_BTC_DENOMINATIONS = [
-        (BTC_DENOMINATION__BTC, _mft("BTC")),
+        (BTC_DENOMINATION__BTC, _mft("ECX")),
         (BTC_DENOMINATION__SATS, _mft("sats")),
         (BTC_DENOMINATION__THRESHOLD, _mft("Threshold at 0.01")),
-        (BTC_DENOMINATION__BTCSATSHYBRID, _mft("BTC | sats hybrid")),
+        (BTC_DENOMINATION__BTCSATSHYBRID, _mft("ECX | sats hybrid")),
     ]
 
     CAMERA_ROTATION__0 = 0
@@ -366,10 +366,13 @@ class SettingsConstants:
     MAINNET = "M"
     TESTNET = "T"
     REGTEST = "R"
+    # ECX Signer signs eCash (ECX) only. ECX keeps Bitcoin's key, address and
+    # transaction formats, so these map to embit's Bitcoin network constants; the
+    # labels name the ECX networks (ECX runs its own testnets and regtest).
     ALL_NETWORKS = [
-        (MAINNET, _mft("Mainnet")),
-        (TESTNET, _mft("Testnet")),
-        (REGTEST, _mft("Regtest"))
+        (MAINNET, _mft("ECX Mainnet")),
+        (TESTNET, _mft("ECX Testnet")),
+        (REGTEST, _mft("ECX Regtest"))
     ]
 
     @classmethod
@@ -717,7 +720,7 @@ class SettingsDefinition:
         # Advanced options
         SettingsEntry(category=SettingsConstants.CATEGORY__FEATURES,
                       attr_name=SettingsConstants.SETTING__NETWORK,
-                      display_name=_mft("Bitcoin network"),
+                      display_name=_mft("ECX network"),
                       type=SettingsConstants.TYPE__SELECT_1,
                       visibility=SettingsConstants.VISIBILITY__ADVANCED,
                       selection_options=SettingsConstants.ALL_NETWORKS,
@@ -847,8 +850,11 @@ class SettingsDefinition:
                       attr_name=SettingsConstants.SETTING__PARTNER_LOGOS,
                       abbreviated_name="partners",
                       display_name=_mft("Show partner logos"),
-                      visibility=SettingsConstants.VISIBILITY__ADVANCED,
-                      default_value=SettingsConstants.OPTION__ENABLED),
+                      # ECX Signer: SeedSigner's partner logos don't apply; the
+                      # setting stays (so saved settings still load) but is hidden
+                      # and off. views/view.py also never shows the band.
+                      visibility=SettingsConstants.VISIBILITY__HIDDEN,
+                      default_value=SettingsConstants.OPTION__DISABLED),
 
 
         # Hardware config

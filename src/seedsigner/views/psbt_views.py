@@ -258,8 +258,9 @@ class PSBTMathView(View):
         # right-aligns and pads them into the fee equation, so we pass them UNPADDED. Btc
         # mode keeps the fee in sats (parity with the PIL math screen).
         if psbt_parser.input_amount > 1_000_000:
-            denomination = "btc"
-            unit_word = _("btc")
+            denomination = "btc"   # internal denomination code, not shown
+            # TRANSLATOR_NOTE: Abbreviation for eCash (ECX)
+            unit_word = _("ecx")
             amounts = {
                 "input": format_btc(psbt_parser.input_amount),
                 "spend": format_btc(psbt_parser.spend_amount),

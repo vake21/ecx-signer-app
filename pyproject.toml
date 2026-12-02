@@ -9,7 +9,7 @@ classifiers = [
   "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent"
 ]
-description = "Build an offline, airgapped Bitcoin signing device for less than $50!"
+description = "ECX Signer: an offline, airgapped eCash (ECX) signing device, built on SeedSigner"
 name = "seedsigner"
 readme = "README.md"
 requires-python = ">=3.10"

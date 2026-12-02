@@ -135,17 +135,17 @@ def btc_amount_from_sats(total_sats, denomination=None, network=None):
     if network is None:
         network = Settings.get_instance().get_value(SettingsConstants.SETTING__NETWORK)
 
-    # Units follow the network: mainnet uses "btc"/"sats", testnet and regtest both use the
-    # "tBtc"/"tSats" testnet units (only the icon color differs between them, and that is the
+    # Units follow the network: mainnet uses "ecx"/"sats", testnet and regtest both use the
+    # "tEcx"/"tSats" testnet units (only the icon color differs between them, and that is the
     # native side's job via `network`). Same msgids as BtcAmount so translations carry over.
     if network == SettingsConstants.MAINNET:
-        # TRANSLATOR_NOTE: Abbreviation for Bitcoin
-        btc_unit = _("btc")
+        # TRANSLATOR_NOTE: Abbreviation for eCash (ECX)
+        btc_unit = _("ecx")
         # TRANSLATOR_NOTE: Abbreviation for satoshis
         sats_unit = _("sats")
     else:
-        # TRANSLATOR_NOTE: Testnet bitcoin
-        btc_unit = _("tBtc")
+        # TRANSLATOR_NOTE: Testnet eCash (ECX)
+        btc_unit = _("tEcx")
         # TRANSLATOR_NOTE: Testnet sats
         sats_unit = _("tSats")
 

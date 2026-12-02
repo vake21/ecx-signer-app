@@ -30,7 +30,7 @@ class SettingsMenuView(View):
     ADVANCED = ButtonOption("Advanced", right_icon_name=SeedSignerIconConstants.CHEVRON_RIGHT)
     HARDWARE = ButtonOption("Hardware", right_icon_name=SeedSignerIconConstants.CHEVRON_RIGHT)
     IO_TEST = ButtonOption("I/O test")
-    DONATE = ButtonOption("Donate")
+    DONATE = ButtonOption("About")
     VERSION = ButtonOption("Version")
 
     def __init__(self, visibility: str = SettingsConstants.VISIBILITY__GENERAL, selected_attr: str = None, selected_button_option: ButtonOption = None, initial_scroll: int = 0):
@@ -488,9 +488,9 @@ class DonateView(View):
     def run(self):
         self.run_screen(
             "donate_screen",
-            title=_("Donate"),
+            title=_("About"),
             # TRANSLATOR_NOTE: If your language uses the percent sign ("%"), your translation must also use two percent signs ("%%") due to python formatting oddities. "100%%" will be rendered as "100%".
-            text=_("SeedSigner is 100%% free & open source, funded solely by the Bitcoin community.\n\nDonate onchain or LN at:").replace("%%", "%"),
+            text=_("ECX Signer is 100%% free & open source, built on SeedSigner (MIT license).\n\nSupport the SeedSigner project at:").replace("%%", "%"),
             url="seedsigner.com",
         )
 

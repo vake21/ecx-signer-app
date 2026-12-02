@@ -102,7 +102,7 @@ def test_sats_denomination():
 def test_btc_denomination_full_and_truncated():
     # Full 8 decimals.
     assert btc_amount_from_sats(123456789, BTC, M) == {
-        "primary": "1.23456789", "unit": "btc", "network": "M",
+        "primary": "1.23456789", "unit": "ecx", "network": "M",
     }
     # Whole btc -> single trailing decimal place.
     assert btc_amount_from_sats(100000000, BTC, M)["primary"] == "1.0"
@@ -118,7 +118,7 @@ def test_threshold_denomination_switches_at_one_million_sats():
     assert btc_amount_from_sats(999999, THR, M)["primary"] == "999,999"
     # At/above 1,000,000 sats -> btc.
     got = btc_amount_from_sats(2000000, THR, M)
-    assert got["unit"] == "btc"
+    assert got["unit"] == "ecx"
     assert got["primary"] == "0.02"
 
 
@@ -131,7 +131,7 @@ def test_hybrid_denomination():
     }
     # A round-million hybrid value collapses to pure btc (BtcAmount branch 1).
     assert btc_amount_from_sats(2000000, HYB, M) == {
-        "primary": "0.02", "unit": "btc", "network": "M",
+        "primary": "0.02", "unit": "ecx", "network": "M",
     }
     # Below 1e6 -> sats.
     assert btc_amount_from_sats(500000, HYB, M)["unit"] == "sats"
@@ -140,7 +140,7 @@ def test_hybrid_denomination():
 def test_force_btc_above_ten_billion_sats():
     # Above 10,000,000,000 sats forces btc even under the sats denomination.
     got = btc_amount_from_sats(10000000001, SATS, M)
-    assert got["unit"] == "btc"
+    assert got["unit"] == "ecx"
 
 
 def test_testnet_and_regtest_units_and_network_code():
@@ -148,7 +148,7 @@ def test_testnet_and_regtest_units_and_network_code():
     assert tn["unit"] == "tSats"
     assert tn["network"] == "T"
     rt = btc_amount_from_sats(2000000, THR, R)
-    assert rt["unit"] == "tBtc"
+    assert rt["unit"] == "tEcx"
     assert rt["network"] == "R"
 
 

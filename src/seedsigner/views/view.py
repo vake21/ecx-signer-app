@@ -518,7 +518,7 @@ class RestartView(View):
         self.run_screen(
             "reset_screen",
             title=_("Restarting"),
-            text=_("SeedSigner is restarting.\n\nAll in-memory data will be wiped."),
+            text=_("ECX Signer is restarting.\n\nAll in-memory data will be wiped."),
         )
 
 
@@ -757,7 +757,8 @@ class OpeningSplashView(View):
         self.__post_init__()
 
     def run(self):
-        show_partner_logos = self.settings.get_value(SettingsConstants.SETTING__PARTNER_LOGOS) == SettingsConstants.OPTION__ENABLED
+        # ECX Signer never shows SeedSigner's partner band.
+        show_partner_logos = False
         if self.force_partner_logos is not None:
             show_partner_logos = self.force_partner_logos
 
