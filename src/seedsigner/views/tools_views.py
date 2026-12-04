@@ -23,9 +23,10 @@ class ToolsMenuView(View):
     KEYBOARD = ButtonOption("Calc 12th/24th word", FontAwesomeIconConstants.KEYBOARD)
     ADDRESS_EXPLORER = ButtonOption("Address explorer")
     VERIFY_ADDRESS = ButtonOption("Verify address")
+    SIGN_FROM_MICROSD = ButtonOption("Sign from microSD", SeedSignerIconConstants.MICROSD)
 
     def run(self):
-        button_data = [self.IMAGE, self.DICE, self.KEYBOARD, self.ADDRESS_EXPLORER, self.VERIFY_ADDRESS]
+        button_data = [self.IMAGE, self.DICE, self.KEYBOARD, self.ADDRESS_EXPLORER, self.VERIFY_ADDRESS, self.SIGN_FROM_MICROSD]
 
         selected_menu_num = self.run_button_list_screen(
             title=_("Tools"),
@@ -51,6 +52,10 @@ class ToolsMenuView(View):
         elif button_data[selected_menu_num] == self.VERIFY_ADDRESS:
             from seedsigner.views.scan_views import ScanAddressView
             return Destination(ScanAddressView)
+
+        elif button_data[selected_menu_num] == self.SIGN_FROM_MICROSD:
+            from seedsigner.views.psbt_views import PSBTMicroSDSelectFileView
+            return Destination(PSBTMicroSDSelectFileView)
 
 
 

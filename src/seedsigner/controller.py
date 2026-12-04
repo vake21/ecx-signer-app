@@ -133,6 +133,8 @@ class Controller(Singleton):
     psbt: "PSBT" = None
     psbt_seed: "Seed" = None
     psbt_parser: "PSBTParser" = None
+    # Name of the microSD file the working PSBT came from; None when it was scanned.
+    psbt_source_file: str = None
 
     unverified_address = None
 
@@ -226,6 +228,7 @@ class Controller(Singleton):
         # Store one working psbt in memory
         controller.psbt = None
         controller.psbt_parser = None
+        controller.psbt_source_file = None
 
         # Configure the Renderer
         Renderer.configure_instance()
@@ -351,6 +354,7 @@ class Controller(Singleton):
                     self.address_explorer_data = None
                     self.psbt = None
                     self.psbt_parser = None
+                    self.psbt_source_file = None
                     self.psbt_seed = None
                 
                 logger.info(f"\nback_stack: {self.back_stack}")

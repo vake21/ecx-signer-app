@@ -4,7 +4,7 @@ from seedsigner.compat.l10n import ngettext
 from seedsigner.models.psbt_parser import PSBTParser
 from seedsigner.models.settings import SettingsConstants
 from seedsigner.gui.constants import FontAwesomeIconConstants, GUIConstants, SeedSignerIconConstants, StatusType
-from seedsigner.views.view import (BackStackView, ButtonOption, Destination, MainMenuView,
+from seedsigner.views.view import (BackStackView, ButtonOption, ButtonOptionWithoutTranslation, Destination, MainMenuView,
     NotYetImplementedView, RET_CODE__BACK_BUTTON, View)
 
 
@@ -702,6 +702,8 @@ class PSBTFinalizeView(View):
             
             else:
                 self.controller.psbt = trimmed_psbt
+                if self.controller.psbt_source_file:
+                    return Destination(PSBTSignedMicroSDSaveView)
                 return Destination(PSBTSignedQRDisplayView)
 
 
@@ -747,3 +749,115 @@ class PSBTSigningErrorView(View):
 
         if selected_menu_num == RET_CODE__BACK_BUTTON:
             return Destination(BackStackView)
+
+
+
+"""****************************************************************************
+    microSD: sign a PSBT file instead of a scanned QR (boards without a camera)
+****************************************************************************"""
+class PSBTMicroSDSelectFileView(View):
+    """Lists the unsigned .psbt files in the card's top folder; the chosen one
+    enters the same review-and-sign flow as a scanned PSBT."""
+
+    def run(self):
+        from seedsigner.hardware.microsd import MicroSD
+        from seedsigner.models import psbt_file
+
+        if not MicroSD.ensure_mounted() or not MicroSD.get_instance().is_inserted:
+            return Destination(
+                PSBTFileErrorView,
+                view_args=dict(text=_("Insert a microSD card with the transaction file.")),
+                skip_current_view=True,
+            )
+
+        root = psbt_file.microsd_root()
+        names = psbt_file.list_psbt_files(root)
+        if not names:
+            return Destination(
+                PSBTFileErrorView,
+                view_args=dict(text=_("No .psbt files found in the card's top folder.")),
+                skip_current_view=True,
+            )
+
+        button_data = [ButtonOptionWithoutTranslation(name) for name in names]
+        selected_menu_num = self.run_button_list_screen(
+            title=_("Choose File"),
+            is_button_text_centered=False,
+            button_data=button_data,
+        )
+        if selected_menu_num == RET_CODE__BACK_BUTTON:
+            return Destination(BackStackView)
+
+        name = names[selected_menu_num]
+        from seedsigner.gui.lvgl_screen_runner import run_loading_screen
+        run_loading_screen(_("Parsing PSBT..."))
+        try:
+            psbt = psbt_file.read_psbt_file(root, name)
+        except psbt_file.PSBTFileError as e:
+            return Destination(PSBTFileErrorView, view_args=dict(text=str(e)))
+
+        self.controller.psbt = psbt
+        self.controller.psbt_parser = None
+        self.controller.psbt_source_file = name
+        return Destination(PSBTSelectSeedView)
+
+
+
+class PSBTFileErrorView(View):
+    """A microSD problem: no card, no files, or a file that can't be used."""
+
+    def __init__(self, text: str):
+        super().__init__()
+        self.text = text
+
+    def run(self):
+        self.run_status_screen(
+            status_type=StatusType.WARNING,
+            title=_("microSD"),
+            status_headline=None,
+            text=self.text,
+            button_data=[ButtonOption("OK")],
+        )
+        return Destination(BackStackView)
+
+
+
+class PSBTSignedMicroSDSaveView(View):
+    """Writes the signed PSBT back to the card as <name>-signed.psbt. If that
+    fails, the QR is still offered so the signature isn't lost."""
+    DONE = ButtonOption("Done")
+    RETRY = ButtonOption("Try again")
+    SHOW_QR = ButtonOption("Show QR instead")
+
+    def run(self):
+        from seedsigner.models import psbt_file
+
+        name = self.controller.psbt_source_file
+        if not name or not self.controller.psbt:
+            return Destination(MainMenuView, clear_history=True)
+
+        try:
+            saved = psbt_file.write_signed_psbt(psbt_file.microsd_root(), name, self.controller.psbt)
+        except psbt_file.PSBTFileError as e:
+            button_data = [self.RETRY, self.SHOW_QR]
+            selected_menu_num = self.run_status_screen(
+                status_type=StatusType.WARNING,
+                title=_("Not Saved"),
+                status_headline=None,
+                text=str(e),
+                show_back_button=False,
+                button_data=button_data,
+            )
+            if button_data[selected_menu_num] == self.RETRY:
+                return Destination(PSBTSignedMicroSDSaveView, skip_current_view=True)
+            return Destination(PSBTSignedQRDisplayView, skip_current_view=True)
+
+        self.run_status_screen(
+            status_type=StatusType.SUCCESS,
+            title=_("Saved"),
+            status_headline=None,
+            text=_("Signed transaction saved as\n{}").format(saved),
+            show_back_button=False,
+            button_data=[self.DONE],
+        )
+        return Destination(MainMenuView, clear_history=True)
